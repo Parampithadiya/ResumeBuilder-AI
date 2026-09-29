@@ -1,0 +1,6 @@
+{
+  "name": "ResumeCraft AI - Professional Resume Generator",
+  "description": "Generate job-tailored, ATS-optimized resumes with natural human tone, relational database profile persistence, modern designs, and crisp PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
