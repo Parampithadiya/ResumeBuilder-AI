@@ -9,7 +9,6 @@ import {
   RotateCcw,
   Palette,
   Layout,
-  Linkedin,
   Lock,
   Type,
   Plus,
@@ -34,7 +33,6 @@ import { AcademicTemplate } from './AcademicTemplate.tsx';
 interface ResumePreviewProps {
   data: ResumeData;
   onUpdateTemplate: (templateId: ResumeTemplateId) => void;
-  onOpenLinkedInExport?: () => void;
   onRequireAuth?: () => void;
 }
 
@@ -64,7 +62,6 @@ const TEMPLATES: Array<{ id: ResumeTemplateId; label: string; desc: string }> = 
 export const ResumePreview: React.FC<ResumePreviewProps> = ({
   data,
   onUpdateTemplate,
-  onOpenLinkedInExport,
   onRequireAuth,
 }) => {
   const { user } = useAuth();
@@ -355,18 +352,6 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
-
-          {/* LinkedIn Profile Export Button */}
-          {onOpenLinkedInExport && (
-            <button
-              onClick={onOpenLinkedInExport}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0077b5] text-[#0077b5] dark:text-[#38a0dc] hover:bg-blue-50 dark:hover:bg-blue-950/40 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-              title="Export content directly back to LinkedIn Profile"
-            >
-              <Linkedin className="w-3.5 h-3.5 fill-current" />
-              <span>Sync to LinkedIn</span>
-            </button>
-          )}
 
           {/* Print button */}
           <button

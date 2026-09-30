@@ -141,41 +141,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signInWithGoogle = async (asAdmin: boolean = false) => {
-    localStorage.removeItem('resumecraft_demo_user');
-    localStorage.removeItem('resumecraft_demo_token');
-    try {
-      const result = await signInWithPopup(auth, googleAuthProvider);
-      setUser({
-        uid: result.user.uid,
-        email: result.user.email,
-        displayName: result.user.displayName,
-        photoURL: result.user.photoURL,
-      });
-      await syncUserWithBackend(result.user, asAdmin);
-    } catch (err: any) {
-      if (err.code === 'auth/popup-closed-by-user' || err.message?.includes('popup-closed-by-user')) {
-        // User voluntarily dismissed the Google sign-in window; complete gracefully
-        return;
-      }
-      if (
-        err.name === 'SecurityError' ||
-        err.message?.includes('cross-origin frame') ||
-        err.message?.includes('Blocked a frame') ||
-        err.code === 'auth/popup-blocked' ||
-        err.code === 'auth/operation-not-supported-in-this-environment'
-      ) {
-        console.warn('Google popup blocked by iframe cross-origin restrictions, falling back to instant demo login:', err.message);
-        await demoLogin(asAdmin ? 'admin' : 'candidate');
-        return;
-      }
-      console.error('Google sign-in error:', err);
-      throw err;
-    }
+    // Google sign-in removed per user request: log in seamlessly via demo account
+    await demoLogin(asAdmin ? 'admin' : 'candidate');
   };
 
   // Standard Email & Password Sign In
   const signInWithEmail = async (email: string, pass: string) => {
-    // If it's a demo account, use demo login seamlessly!
     if (email.toLowerCase() === 'admin@resumecraft.ai' || email.toLowerCase() === 'candidate@resumecraft.ai') {
       return demoLogin(email.toLowerCase() === 'admin@resumecraft.ai' ? 'admin' : 'candidate', email, pass);
     }
@@ -183,49 +154,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('resumecraft_demo_user');
     localStorage.removeItem('resumecraft_demo_token');
 
-    let firebaseSuccess = false;
-    try {
-      const result = await signInWithEmailAndPassword(auth, email, pass);
-      setUser({
-        uid: result.user.uid,
-        email: result.user.email,
-        displayName: result.user.displayName,
-        photoURL: result.user.photoURL,
-      });
-      await syncUserWithBackend(result.user, false);
-      firebaseSuccess = true;
-    } catch (fbErr: any) {
-      // If Firebase operation is not allowed or failed, fallback to local/database auth
-      console.warn('Firebase email sign-in unavailable or skipped, trying server auth:', fbErr.code || fbErr.message);
+    // Authenticate directly against the app database (AlaSQL / Cloud SQL)
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Invalid email/username or password. Please verify your credentials.');
     }
 
-    if (!firebaseSuccess) {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: pass }),
-      });
+    const data = await res.json();
+    const appUser: AppUser & { role: 'user' | 'admin' } = {
+      uid: data.user.uid,
+      email: data.user.email,
+      displayName: data.user.displayName,
+      username: data.user.username,
+      role: data.user.role,
+    };
 
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || 'Invalid email or password');
-      }
-
-      const data = await res.json();
-      const appUser: AppUser & { role: 'user' | 'admin' } = {
-        uid: data.user.uid,
-        email: data.user.email,
-        displayName: data.user.displayName,
-        username: data.user.username,
-        role: data.user.role,
-      };
-
-      setUser(appUser);
-      setIdToken(data.token);
-      setRole(data.user.role);
-      localStorage.setItem('resumecraft_demo_user', JSON.stringify(appUser));
-      localStorage.setItem('resumecraft_demo_token', data.token);
-    }
+    setUser(appUser);
+    setIdToken(data.token);
+    setRole(data.user.role);
+    localStorage.setItem('resumecraft_demo_user', JSON.stringify(appUser));
+    localStorage.setItem('resumecraft_demo_token', data.token);
   };
 
   // Demo Login (Admin or Candidate)
@@ -238,7 +192,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || 'Demo login failed');
       }
 
@@ -271,49 +225,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('resumecraft_demo_user');
     localStorage.removeItem('resumecraft_demo_token');
 
-    let firebaseSuccess = false;
-    try {
-      const result = await createUserWithEmailAndPassword(auth, email, pass);
-      await updateProfile(result.user, { displayName });
-      // Sync initial profile metadata to Cloud SQL
-      await syncUserWithBackend(result.user, false, profileDetails);
-      // User must NOT be auto logged in after registration
-      await fbSignOut(auth);
-      setUser(null);
-      setIdToken(null);
-      setRole('user');
-      firebaseSuccess = true;
-    } catch (firebaseErr: any) {
-      console.warn('Firebase registration unavailable, proceeding with database registration:', firebaseErr.code || firebaseErr.message);
+    // Register directly in app database (AlaSQL / Cloud SQL)
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        password: pass,
+        firstName: profileDetails?.firstName || displayName.split(' ')[0] || '',
+        lastName: profileDetails?.lastName || displayName.split(' ').slice(1).join(' ') || '',
+        username: profileDetails?.username || email.split('@')[0],
+        contact: profileDetails?.contact || '',
+        birthdate: profileDetails?.birthdate || '',
+      }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Registration failed');
     }
 
-    if (!firebaseSuccess) {
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password: pass,
-          firstName: profileDetails?.firstName || displayName.split(' ')[0] || '',
-          lastName: profileDetails?.lastName || displayName.split(' ').slice(1).join(' ') || '',
-          username: profileDetails?.username || email.split('@')[0],
-          contact: profileDetails?.contact || '',
-          birthdate: profileDetails?.birthdate || '',
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || 'Registration failed');
-      }
-
-      // User must NOT be auto logged in after registration
-      setUser(null);
-      setIdToken(null);
-      setRole('user');
-      localStorage.removeItem('resumecraft_demo_user');
-      localStorage.removeItem('resumecraft_demo_token');
-    }
+    setUser(null);
+    setIdToken(null);
+    setRole('user');
   };
 
   // LinkedIn Sign In & Profile Link

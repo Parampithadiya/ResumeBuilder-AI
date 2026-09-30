@@ -14,7 +14,6 @@ import { ResumeListModal } from './components/ResumeListModal.tsx';
 import { ResumeVersionsModal } from './components/ResumeVersionsModal.tsx';
 import { AdminPanel } from './components/AdminPanel.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
-import { LinkedInSyncModal } from './components/LinkedInSyncModal.tsx';
 import { HomePage } from './components/HomePage.tsx';
 import { ResumeData, UserProfileData } from './types/resume.ts';
 import { AppUser } from './context/AuthContext.tsx';
@@ -98,7 +97,6 @@ function MainApp() {
   // Modals
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isVersionsModalOpen, setIsVersionsModalOpen] = useState(false);
-  const [isLinkedInSyncOpen, setIsLinkedInSyncOpen] = useState(false);
 
   // User requirement: Admin panel should only contain admin DB console it cannot access resume builder, or any main website features.
   useEffect(() => {
@@ -231,30 +229,6 @@ function MainApp() {
     setActiveTab('builder');
   };
 
-  const handleLinkedInImportComplete = (profileData: any) => {
-    if (profileData) {
-      setResume((prev) => ({
-        ...prev,
-        personalInfo: {
-          fullName: profileData.fullName || prev.personalInfo.fullName,
-          email: prev.personalInfo.email,
-          phone: prev.personalInfo.phone,
-          location: profileData.location || prev.personalInfo.location,
-          linkedIn: prev.personalInfo.linkedIn,
-          github: prev.personalInfo.github,
-          portfolio: prev.personalInfo.portfolio,
-        },
-        summary: profileData.bioSummary || profileData.headline || prev.summary,
-        workExperience: profileData.workHistory?.length ? profileData.workHistory : prev.workExperience,
-        education: profileData.educationHistory?.length ? profileData.educationHistory : prev.education,
-        skills: {
-          ...prev.skills,
-          technical: profileData.skills?.length ? profileData.skills : prev.skills.technical,
-        },
-      }));
-    }
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white transition-colors duration-150">
       {/* Top Bar Header */}
@@ -337,7 +311,6 @@ function MainApp() {
                     saving={saving}
                     saveSuccess={saveSuccess}
                     onOpenVersions={() => setIsVersionsModalOpen(true)}
-                    onOpenLinkedInSync={() => setIsLinkedInSyncOpen(true)}
                   />
                 </div>
 
@@ -350,7 +323,6 @@ function MainApp() {
                   <ResumePreview
                     data={resume}
                     onUpdateTemplate={(templateId) => setResume({ ...resume, templateId })}
-                    onOpenLinkedInExport={() => setIsLinkedInSyncOpen(true)}
                     onRequireAuth={() => setIsAuthModalOpen(true)}
                   />
                 </div>
@@ -388,14 +360,6 @@ function MainApp() {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        onLinkedInImportComplete={handleLinkedInImportComplete}
-      />
-
-      {/* LinkedIn Profile Export Modal */}
-      <LinkedInSyncModal
-        isOpen={isLinkedInSyncOpen}
-        onClose={() => setIsLinkedInSyncOpen(false)}
-        resume={resume}
       />
 
       {/* Versions Modal */}

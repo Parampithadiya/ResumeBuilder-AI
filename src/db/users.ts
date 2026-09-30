@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { db } from './index.ts';
 import { users, userProfiles, resumes } from './schema.ts';
 import { UserProfileData } from '../types/resume.ts';
+import { alasqlDb, shouldUseAlaSql } from './alasql.ts';
 
 const ADMIN_EMAILS = ['admin@resumecraft.ai'];
 
@@ -24,6 +25,10 @@ export async function getOrCreateUser(
     birthdate?: string;
   }
 ) {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.getOrCreateUser(uid, email, displayName, photoURL, forcedRole, extraProfile);
+  }
+
   try {
     const existing = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
     const isAdminEmail = ADMIN_EMAILS.includes(email.toLowerCase());
@@ -72,7 +77,6 @@ export async function getOrCreateUser(
       })
       .returning();
 
-    // Also populate default user profile with personal details
     if (extraProfile?.firstName || extraProfile?.lastName || extraProfile?.contact) {
       try {
         const fullName = [extraProfile.firstName, extraProfile.lastName].filter(Boolean).join(' ') || displayName || '';
@@ -88,24 +92,28 @@ export async function getOrCreateUser(
 
     return inserted[0];
   } catch (error) {
-    console.error('Database query failed in getOrCreateUser:', error);
-    throw new Error('Failed to synchronize user account. Please try again.', { cause: error });
+    console.warn('PostgreSQL failed in getOrCreateUser, falling back to AlaSQL:', error);
+    return alasqlDb.getOrCreateUser(uid, email, displayName, photoURL, forcedRole, extraProfile);
   }
 }
 
 export async function isUsernameTaken(username: string, excludeUid?: string): Promise<boolean> {
-  try {
-    const trimmed = username.trim().toLowerCase();
-    const reserved = ['admin', 'administrator', 'root', 'user', 'guest', 'candidate', 'support', 'help', 'api', 'resumecraft'];
-    if (reserved.includes(trimmed)) return true;
+  const trimmed = username.trim().toLowerCase();
+  const reserved = ['admin', 'administrator', 'root', 'user', 'guest', 'candidate', 'support', 'help', 'api', 'resumecraft'];
+  if (reserved.includes(trimmed)) return true;
 
+  if (shouldUseAlaSql()) {
+    return alasqlDb.isUsernameTaken(username, excludeUid);
+  }
+
+  try {
     const allUsers = await db.select({ uid: users.uid, username: users.username }).from(users);
     return allUsers.some(
       (u) => u.username && u.username.toLowerCase() === trimmed && u.uid !== excludeUid
     );
   } catch (err) {
-    console.error('Error checking username taken:', err);
-    return false;
+    console.warn('PostgreSQL check username failed, falling back to AlaSQL:', err);
+    return alasqlDb.isUsernameTaken(username, excludeUid);
   }
 }
 
@@ -118,89 +126,128 @@ export async function registerAppUser(data: {
   contact: string;
   birthdate: string;
 }) {
-  const normalizedEmail = data.email.trim().toLowerCase();
-  const normalizedUser = data.username.trim().toLowerCase();
-
-  // Check existing email
-  const existingEmail = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
-  if (existingEmail.length > 0) {
-    throw new Error('An account with this email address already exists. Please sign in instead.');
+  if (shouldUseAlaSql()) {
+    return alasqlDb.registerUser(data);
   }
 
-  // Check username taken
-  const taken = await isUsernameTaken(normalizedUser);
-  if (taken) {
-    throw new Error(`Username @${normalizedUser} is already taken. Please choose another.`);
-  }
-
-  const uid = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
-  const displayName = `${data.firstName.trim()} ${data.lastName.trim()}`;
-  const isAdminEmail = ADMIN_EMAILS.includes(normalizedEmail);
-  const role = isAdminEmail ? 'admin' : 'user';
-  const hashed = hashPassword(data.password);
-
-  const inserted = await db.insert(users)
-    .values({
-      uid,
-      email: normalizedEmail,
-      username: normalizedUser,
-      firstName: data.firstName.trim(),
-      lastName: data.lastName.trim(),
-      contact: data.contact.trim(),
-      birthdate: data.birthdate,
-      passwordHash: hashed,
-      displayName,
-      role,
-    })
-    .returning();
-
-  // Pre-seed profile
   try {
-    await upsertUserProfile(uid, {
-      fullName: displayName,
-      email: normalizedEmail,
-      phone: data.contact.trim(),
-    });
-  } catch (profErr) {
-    console.warn('Could not auto-populate user profile:', profErr);
-  }
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const normalizedUser = data.username.trim().toLowerCase();
 
-  return inserted[0];
+    // Check existing email
+    const existingEmail = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
+    if (existingEmail.length > 0) {
+      throw new Error('An account with this email address already exists. Please sign in instead.');
+    }
+
+    // Check username taken
+    const taken = await isUsernameTaken(normalizedUser);
+    if (taken) {
+      throw new Error(`Username @${normalizedUser} is already taken. Please choose another.`);
+    }
+
+    const uid = 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+    const displayName = `${data.firstName.trim()} ${data.lastName.trim()}`;
+    const isAdminEmail = ADMIN_EMAILS.includes(normalizedEmail);
+    const role = isAdminEmail ? 'admin' : 'user';
+    const hashed = hashPassword(data.password);
+
+    const inserted = await db.insert(users)
+      .values({
+        uid,
+        email: normalizedEmail,
+        username: normalizedUser,
+        firstName: data.firstName.trim(),
+        lastName: data.lastName.trim(),
+        contact: data.contact.trim(),
+        birthdate: data.birthdate,
+        passwordHash: hashed,
+        displayName,
+        role,
+      })
+      .returning();
+
+    // Pre-seed profile
+    try {
+      await upsertUserProfile(uid, {
+        fullName: displayName,
+        email: normalizedEmail,
+        phone: data.contact.trim(),
+      });
+    } catch (profErr) {
+      console.warn('Could not auto-populate user profile:', profErr);
+    }
+
+    return inserted[0];
+  } catch (error: any) {
+    if (error.message?.includes('already exists') || error.message?.includes('already taken')) {
+      throw error;
+    }
+    console.warn('PostgreSQL register failed, using AlaSQL embedded database:', error);
+    return alasqlDb.registerUser(data);
+  }
 }
 
 export async function verifyAppUserLogin(emailOrUser: string, pass: string) {
-  const query = emailOrUser.trim().toLowerCase();
-  const found = await db.select().from(users).where(
-    or(eq(users.email, query), eq(users.username, query))
-  ).limit(1);
-
-  if (found.length === 0) {
-    return null;
+  if (shouldUseAlaSql()) {
+    return alasqlDb.verifyLogin(emailOrUser, pass);
   }
 
-  const user = found[0];
-  if (!user.passwordHash) {
-    return null;
-  }
+  try {
+    const query = emailOrUser.trim().toLowerCase();
+    const found = await db.select().from(users).where(
+      or(eq(users.email, query), eq(users.username, query))
+    ).limit(1);
 
-  const hashed = hashPassword(pass);
-  if (hashed !== user.passwordHash) {
-    return null;
-  }
+    if (found.length === 0) {
+      return alasqlDb.verifyLogin(emailOrUser, pass);
+    }
 
-  return user;
+    const user = found[0];
+    if (!user.passwordHash) {
+      return null;
+    }
+
+    const hashed = hashPassword(pass);
+    if (hashed !== user.passwordHash) {
+      return null;
+    }
+
+    return user;
+  } catch (err) {
+    console.warn('PostgreSQL verifyLogin failed, using AlaSQL:', err);
+    return alasqlDb.verifyLogin(emailOrUser, pass);
+  }
 }
 
 export async function getUserRole(userId: string): Promise<string> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.getUserRole(userId);
+  }
+
   try {
     const res = await db.select({ role: users.role }).from(users).where(eq(users.uid, userId)).limit(1);
     return res.length > 0 ? res[0].role : 'user';
   } catch (err) {
-    return 'user';
+    return alasqlDb.getUserRole(userId);
   }
 }
 
 export async function getAllUsersForAdmin() {
+  if (shouldUseAlaSql()) {
+    const usersList = alasqlDb.getAllUsersForAdmin();
+    const resumesList = alasqlDb.getAllResumesForAdmin();
+    return usersList.map((u: any) => ({
+      id: u.id,
+      uid: u.uid,
+      email: u.email,
+      displayName: u.display_name,
+      role: u.role,
+      createdAt: u.created_at,
+      resumeCount: resumesList.filter((r: any) => r.user_id === u.uid).length,
+    }));
+  }
+
   try {
     const allUsers = await db.select().from(users).orderBy(desc(users.createdAt));
     const allResumes = await db.select({ id: resumes.id, userId: resumes.userId, title: resumes.title, targetJob: resumes.targetJob, updatedAt: resumes.updatedAt }).from(resumes);
@@ -215,12 +262,35 @@ export async function getAllUsersForAdmin() {
       resumeCount: allResumes.filter((r) => r.userId === u.uid).length,
     }));
   } catch (error) {
-    console.error('Failed to get users for admin:', error);
-    throw new Error('Failed to fetch admin users list.', { cause: error });
+    console.warn('PostgreSQL getAllUsersForAdmin failed, using AlaSQL:', error);
+    const usersList = alasqlDb.getAllUsersForAdmin();
+    const resumesList = alasqlDb.getAllResumesForAdmin();
+    return usersList.map((u: any) => ({
+      id: u.id,
+      uid: u.uid,
+      email: u.email,
+      displayName: u.display_name,
+      role: u.role,
+      createdAt: u.created_at,
+      resumeCount: resumesList.filter((r: any) => r.user_id === u.uid).length,
+    }));
   }
 }
 
 export async function getAllResumesForAdmin() {
+  if (shouldUseAlaSql()) {
+    const all = alasqlDb.getAllResumesForAdmin();
+    return all.map((r: any) => ({
+      id: r.id,
+      userId: r.user_id,
+      title: r.title,
+      targetJob: r.target_job,
+      templateId: r.template_id,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  }
+
   try {
     const all = await db.select().from(resumes).orderBy(desc(resumes.updatedAt));
     return all.map((r) => ({
@@ -233,12 +303,25 @@ export async function getAllResumesForAdmin() {
       updatedAt: r.updatedAt ? r.updatedAt.toISOString() : undefined,
     }));
   } catch (error) {
-    console.error('Failed to get resumes for admin:', error);
-    throw new Error('Failed to fetch admin resumes list.', { cause: error });
+    console.warn('PostgreSQL getAllResumesForAdmin failed, using AlaSQL:', error);
+    const all = alasqlDb.getAllResumesForAdmin();
+    return all.map((r: any) => ({
+      id: r.id,
+      userId: r.user_id,
+      title: r.title,
+      targetJob: r.target_job,
+      templateId: r.template_id,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
   }
 }
 
 export async function getUserProfile(userId: string): Promise<UserProfileData | null> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.getUserProfile(userId);
+  }
+
   try {
     const res = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1);
     if (res.length === 0) return null;
@@ -261,12 +344,17 @@ export async function getUserProfile(userId: string): Promise<UserProfileData | 
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : undefined,
     };
   } catch (error) {
-    console.error('Database query failed in getUserProfile:', error);
-    throw new Error('Failed to fetch user profile.', { cause: error });
+    console.warn('PostgreSQL getUserProfile failed, using AlaSQL:', error);
+    return alasqlDb.getUserProfile(userId);
   }
 }
 
 export async function upsertUserProfile(userId: string, data: Partial<UserProfileData>): Promise<UserProfileData> {
+  if (shouldUseAlaSql()) {
+    const prof = alasqlDb.upsertUserProfile(userId, data);
+    return prof!;
+  }
+
   try {
     const existing = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1);
     
@@ -301,7 +389,8 @@ export async function upsertUserProfile(userId: string, data: Partial<UserProfil
     const updated = await getUserProfile(userId);
     return updated!;
   } catch (error) {
-    console.error('Database query failed in upsertUserProfile:', error);
-    throw new Error('Failed to update user profile.', { cause: error });
+    console.warn('PostgreSQL upsertUserProfile failed, using AlaSQL:', error);
+    const prof = alasqlDb.upsertUserProfile(userId, data);
+    return prof!;
   }
 }

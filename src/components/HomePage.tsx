@@ -6,7 +6,6 @@ import {
   FileText,
   Layers,
   Download,
-  Linkedin,
   ShieldCheck,
   Zap,
   Target,
@@ -140,9 +139,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="p-3.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/70 backdrop-blur-xs">
-              <div className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400">1-Click</div>
-              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-0.5">LinkedIn Profile Sync</div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">Bi-directional career import and export</div>
+              <div className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400">AlaSQL</div>
+              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-0.5">Embedded Database</div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Zero-setup offline persistence in VS Code</div>
             </div>
           </div>
         </div>
@@ -221,17 +220,17 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-blue-500/50 transition-all flex flex-col justify-between">
             <div>
               <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
-                <Linkedin className="w-5 h-5" />
+                <Layers className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                LinkedIn Profile Integration
+                Version History & Snapshots
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
-                Paste your LinkedIn "About" or summary text to pre-fill your career history in seconds, or export polished resume highlights directly into your LinkedIn profile.
+                Save version checkpoints for every job application. Compare changes and restore earlier revisions with 1-click.
               </p>
             </div>
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-              <span>Bi-directional Sync</span>
+              <span>Time-Travel Revisions</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -349,10 +348,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               1
             </div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Input Profile or LinkedIn Sync
+              Create Account or Start as Guest
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
-              Create an account or start as guest. Enter your background details or import your career history directly from LinkedIn.
+              Register in seconds with email and username, use a quick demo account, or begin editing immediately as a guest.
             </p>
           </div>
 

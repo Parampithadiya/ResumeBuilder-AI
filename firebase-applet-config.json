@@ -3,6 +3,7 @@
   "appId": "1:1002710881835:web:aceb98e7a1d60aaee6fc6e",
   "apiKey": "AIzaSyCij4Z2M2tcgHa2JvWqWf9t1eQHxB83GLY",
   "authDomain": "mythic-copilot-v5p7n.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-resumecraftaipro-b1e88782-1cf3-42bf-b4c2-ee05bd52b721",
   "storageBucket": "mythic-copilot-v5p7n.firebasestorage.app",
   "messagingSenderId": "1002710881835",
   "measurementId": "",

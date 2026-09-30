@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Plus, Trash2, Check, AlertCircle, Sparkles } from 'lucide-react';
+import { Save, Plus, Trash2, Check, AlertCircle, Sparkles, User, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { UserProfileData, WorkExperienceItem, EducationItem } from '../types/resume.ts';
+import { AuthModal } from './AuthModal.tsx';
 
 interface ProfileModalProps {
   onApplyProfileToResume?: (profile: UserProfileData) => void;
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({ onApplyProfileToResume }) => {
-  const { user, authFetch, signInWithGoogle } = useAuth();
+  const { user, authFetch, demoLogin } = useAuth();
+  const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [profile, setProfile] = useState<UserProfileData>({
     userId: '',
     fullName: '',
@@ -152,14 +154,25 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ onApplyProfileToResu
           Sign In Required to Save Career Profile
         </h2>
         <p className="text-sm text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto">
-          Create and securely store your master personal details, LinkedIn, GitHub, education history, and work experience in our relational database to generate resumes faster.
+          Create and securely store your master personal details, education history, and work experience in our database to generate resumes faster.
         </p>
-        <button
-          onClick={() => signInWithGoogle()}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg shadow-xs transition-colors cursor-pointer"
-        >
-          Sign in with Google
-        </button>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button
+            onClick={() => setShowAuthModal(true)}
+            className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>Sign In / Register</span>
+          </button>
+          <button
+            onClick={() => demoLogin('candidate')}
+            className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <User className="w-4 h-4 text-blue-500" />
+            <span>Candidate Demo (1-Click)</span>
+          </button>
+        </div>
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
       </div>
     );
   }

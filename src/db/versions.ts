@@ -2,8 +2,13 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from './index.ts';
 import { resumeVersions, resumes } from './schema.ts';
 import { ResumeData, ResumeVersionItem } from '../types/resume.ts';
+import { alasqlDb, shouldUseAlaSql } from './alasql.ts';
 
 export async function getResumeVersions(resumeId: number, userId: string): Promise<ResumeVersionItem[]> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.getResumeVersions(resumeId, userId);
+  }
+
   try {
     const rows = await db.select().from(resumeVersions)
       .where(and(eq(resumeVersions.resumeId, resumeId), eq(resumeVersions.userId, userId)))
@@ -20,8 +25,8 @@ export async function getResumeVersions(resumeId: number, userId: string): Promi
       createdAt: r.createdAt ? r.createdAt.toISOString() : new Date().toISOString(),
     }));
   } catch (error) {
-    console.error('Database query failed in getResumeVersions:', error);
-    throw new Error('Failed to retrieve resume version history.', { cause: error });
+    console.warn('PostgreSQL getResumeVersions failed, falling back to AlaSQL:', error);
+    return alasqlDb.getResumeVersions(resumeId, userId);
   }
 }
 
@@ -32,8 +37,11 @@ export async function createResumeVersion(
   snapshot: ResumeData,
   changelog?: string
 ): Promise<ResumeVersionItem> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.createResumeVersion(resumeId, userId, versionName, snapshot, changelog);
+  }
+
   try {
-    // Get current max version number
     const existing = await db.select().from(resumeVersions)
       .where(and(eq(resumeVersions.resumeId, resumeId), eq(resumeVersions.userId, userId)))
       .orderBy(desc(resumeVersions.versionNumber))
@@ -65,8 +73,8 @@ export async function createResumeVersion(
       createdAt: r.createdAt ? r.createdAt.toISOString() : new Date().toISOString(),
     };
   } catch (error) {
-    console.error('Database query failed in createResumeVersion:', error);
-    throw new Error('Failed to save resume version.', { cause: error });
+    console.warn('PostgreSQL createResumeVersion failed, falling back to AlaSQL:', error);
+    return alasqlDb.createResumeVersion(resumeId, userId, versionName, snapshot, changelog);
   }
 }
 
@@ -75,6 +83,12 @@ export async function restoreResumeVersion(
   versionId: number,
   userId: string
 ): Promise<ResumeData> {
+  if (shouldUseAlaSql()) {
+    const res = alasqlDb.restoreResumeVersion(versionId, userId);
+    if (!res) throw new Error('Version snapshot not found.');
+    return res;
+  }
+
   try {
     const versionRow = await db.select().from(resumeVersions)
       .where(and(eq(resumeVersions.id, versionId), eq(resumeVersions.resumeId, resumeId), eq(resumeVersions.userId, userId)))
@@ -86,7 +100,6 @@ export async function restoreResumeVersion(
 
     const snapshotData: ResumeData = JSON.parse(versionRow[0].snapshot);
 
-    // Update active resume
     await db.update(resumes)
       .set({
         title: snapshotData.title,
@@ -111,8 +124,10 @@ export async function restoreResumeVersion(
       updatedAt: new Date().toISOString(),
     };
   } catch (error) {
-    console.error('Database query failed in restoreResumeVersion:', error);
-    throw new Error('Failed to restore resume version.', { cause: error });
+    console.warn('PostgreSQL restoreResumeVersion failed, falling back to AlaSQL:', error);
+    const res = alasqlDb.restoreResumeVersion(versionId, userId);
+    if (!res) throw new Error('Version snapshot not found.');
+    return res;
   }
 }
 
@@ -121,6 +136,10 @@ export async function deleteResumeVersion(
   resumeId: number,
   userId: string
 ): Promise<boolean> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.deleteResumeVersion(versionId, userId);
+  }
+
   try {
     const result = await db.delete(resumeVersions)
       .where(and(eq(resumeVersions.id, versionId), eq(resumeVersions.resumeId, resumeId), eq(resumeVersions.userId, userId)))
@@ -128,7 +147,7 @@ export async function deleteResumeVersion(
 
     return result.length > 0;
   } catch (error) {
-    console.error('Database query failed in deleteResumeVersion:', error);
-    throw new Error('Failed to delete resume version.', { cause: error });
+    console.warn('PostgreSQL deleteResumeVersion failed, falling back to AlaSQL:', error);
+    return alasqlDb.deleteResumeVersion(versionId, userId);
   }
 }

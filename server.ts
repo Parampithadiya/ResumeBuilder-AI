@@ -37,6 +37,7 @@ import {
 import { generateMysqlDump } from './src/server/sqlExport.ts';
 import { db } from './src/db/index.ts';
 import { sql } from 'drizzle-orm';
+import { alasqlDb, shouldUseAlaSql } from './src/db/alasql.ts';
 
 dotenv.config();
 
@@ -127,36 +128,6 @@ app.post('/api/auth/demo-login', async (req, res) => {
   }
 });
 
-app.post('/api/linkedin/sync-export', requireAuth, async (req: AuthRequest, res) => {
-  try {
-    const userId = req.user!.uid;
-    const { resumeId, targetJob, headline, summary, skills, workExperience, education } = req.body;
-
-    const syncPayload = {
-      userId,
-      resumeId,
-      targetJob,
-      headline,
-      summary,
-      skillsCount: skills?.length || 0,
-      experienceCount: workExperience?.length || 0,
-      educationCount: education?.length || 0,
-      syncedAt: new Date().toISOString(),
-      status: 'SYNCED_TO_LINKEDIN_PROFILE',
-    };
-
-    console.log('LinkedIn Profile Sync Exported:', syncPayload);
-    res.json({
-      success: true,
-      message: 'Finalized resume content successfully synchronized to LinkedIn profile.',
-      syncDetails: syncPayload,
-    });
-  } catch (error: any) {
-    console.error('LinkedIn sync export error:', error);
-    res.status(500).json({ error: error.message || 'Failed to sync to LinkedIn profile.' });
-  }
-});
-
 app.get('/api/auth/check-username', async (req, res) => {
   try {
     const rawUsername = (req.query.username as string || '').trim();
@@ -201,10 +172,11 @@ app.post('/api/auth/register', async (req, res) => {
       birthdate,
     });
 
+    const regDisplayName = (user as any).displayName || (user as any).display_name || `${firstName} ${lastName}`;
     const tokenPayload = {
       uid: user.uid,
       email: user.email,
-      displayName: user.displayName,
+      displayName: regDisplayName,
       role: user.role,
     };
     const token = 'app-token-' + Buffer.from(JSON.stringify(tokenPayload)).toString('base64url');
@@ -215,8 +187,8 @@ app.post('/api/auth/register', async (req, res) => {
       user: {
         uid: user.uid,
         email: user.email,
-        displayName: user.displayName,
-        username: user.username,
+        displayName: regDisplayName,
+        username: (user as any).username,
         role: user.role,
       },
     });
@@ -238,13 +210,14 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password. Please verify your credentials.' });
     }
 
-    const tokenPayload = {
+    const loginDisplayName = (user as any).displayName || (user as any).display_name || user.email;
+    const loginTokenPayload = {
       uid: user.uid,
       email: user.email,
-      displayName: user.displayName,
+      displayName: loginDisplayName,
       role: user.role,
     };
-    const token = 'app-token-' + Buffer.from(JSON.stringify(tokenPayload)).toString('base64url');
+    const token = 'app-token-' + Buffer.from(JSON.stringify(loginTokenPayload)).toString('base64url');
 
     return res.json({
       success: true,
@@ -252,8 +225,8 @@ app.post('/api/auth/login', async (req, res) => {
       user: {
         uid: user.uid,
         email: user.email,
-        displayName: user.displayName,
-        username: user.username,
+        displayName: loginDisplayName,
+        username: (user as any).username,
         role: user.role,
       },
     });
@@ -650,10 +623,11 @@ app.get('/api/admin/stats', requireAuth, requireAdmin, async (_req: AuthRequest,
     const allUsers = await getAllUsersForAdmin();
     const allResumes = await getAllResumesForAdmin();
 
+    const isAla = shouldUseAlaSql();
     res.json({
-      engine: 'Google Cloud SQL (Relational Engine) + MySQL 8.0 Compatible Schema',
-      host: process.env.SQL_HOST ? 'Connected via Cloud SQL Proxy' : 'Local / Socket',
-      database: process.env.SQL_DB_NAME || 'default',
+      engine: isAla ? 'AlaSQL Embedded SQL Database Engine (Zero Setup / Offline Ready)' : 'Google Cloud SQL (PostgreSQL Engine)',
+      host: isAla ? 'Embedded in-process (AlaSQL)' : (process.env.SQL_HOST ? 'Connected via Cloud SQL Proxy' : 'Local / Socket'),
+      database: isAla ? 'local_alasql_db' : (process.env.SQL_DB_NAME || 'default'),
       totalUsers: allUsers.length,
       totalResumes: allResumes.length,
       tables: ['users', 'user_profiles', 'resumes', 'resume_versions'],
@@ -699,9 +673,18 @@ app.post('/api/admin/execute-sql', requireAuth, requireAdmin, async (req: AuthRe
     const { query } = req.body;
     if (!query) return res.status(400).json({ error: 'Query is required' });
 
-    // Execute read query via drizzle sql
-    const results = await db.execute(sql.raw(query));
-    res.json({ success: true, results: results.rows || results });
+    if (shouldUseAlaSql()) {
+      const results = alasqlDb.executeQuery(query);
+      return res.json({ success: true, results: Array.isArray(results) ? results : [results] });
+    }
+
+    try {
+      const results = await db.execute(sql.raw(query));
+      res.json({ success: true, results: results.rows || results });
+    } catch (pgErr) {
+      const results = alasqlDb.executeQuery(query);
+      res.json({ success: true, results: Array.isArray(results) ? results : [results] });
+    }
   } catch (error: any) {
     console.error('Admin query execution error:', error);
     res.status(400).json({ error: error.message || 'SQL execution failed.' });

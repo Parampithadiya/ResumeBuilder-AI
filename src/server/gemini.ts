@@ -1,14 +1,29 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { ResumeData } from '../types/resume.ts';
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
+let aiClient: GoogleGenAI | null = null;
+export function getAi(): GoogleGenAI | null {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key || key.trim() === '' || key === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  if (!aiClient) {
+    try {
+      aiClient = new GoogleGenAI({
+        apiKey: key,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+    } catch (e) {
+      console.warn('Failed to initialize GoogleGenAI client:', e);
+      return null;
+    }
+  }
+  return aiClient;
+}
 
 export interface GenerateResumeInput {
   targetJob: string;
@@ -92,6 +107,10 @@ MANDATORY WRITING RULES (ANTI-AI SLOP):
 6. SUMMARY: Write a compelling 3-4 sentence professional summary highlighting the candidate's core value proposition, key specializations, and direct fit for ${cleanTargetJob}.
 `;
 
+    const ai = getAi();
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY is not configured in .env. Using built-in generator.');
+    }
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: prompt,
@@ -365,6 +384,10 @@ GUIDELINES:
 - Add realistic impact and scope metrics where appropriate.
 `;
 
+    const ai = getAi();
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY is not configured in .env.');
+    }
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: prompt,
@@ -430,6 +453,10 @@ REQUIREMENTS:
 5. Must be natural-sounding and specific, NOT empty generic phrases like "hard worker" or "good communicator".
 `;
 
+    const ai = getAi();
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY is not configured in .env.');
+    }
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: prompt,
@@ -655,6 +682,10 @@ MANDATORY CRITERIA:
 `;
 
   try {
+    const ai = getAi();
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY is not configured in .env.');
+    }
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: prompt,
@@ -696,6 +727,10 @@ Provide:
 3. Recommended Action Verbs: 8 active verbs that fit this specific industry and seniority.
 `;
 
+    const ai = getAi();
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY is not configured in .env.');
+    }
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: prompt,

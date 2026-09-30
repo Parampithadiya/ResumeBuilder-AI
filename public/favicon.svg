@@ -1,0 +1,34 @@
+<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="resumeCraftGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#4338ca" />
+    </linearGradient>
+  </defs>
+  <!-- Background Badge -->
+  <rect width="32" height="32" rx="7" fill="url(#resumeCraftGrad)" />
+  <!-- Document base -->
+  <path
+    d="M8.5 5H19L24.5 10.5V26.5C24.5 27.0523 24.0523 27.5 23.5 27.5H8.5C7.94772 27.5 7.5 27.0523 7.5 26.5V6C7.5 5.44772 7.94772 5 8.5 5Z"
+    fill="white"
+    fill-opacity="0.22"
+    stroke="white"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <!-- Document fold -->
+  <path
+    d="M19 5V10.5H24.5"
+    stroke="white"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Monogram Lines -->
+  <path
+    d="M11 15H21M11 18.5H18M11 22H16"
+    stroke="white"
+    stroke-width="1.8"
+    stroke-linecap="round"
+  />
+</svg>

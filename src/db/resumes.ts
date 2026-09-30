@@ -2,8 +2,13 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from './index.ts';
 import { resumes } from './schema.ts';
 import { ResumeData } from '../types/resume.ts';
+import { alasqlDb, shouldUseAlaSql } from './alasql.ts';
 
 export async function getUserResumes(userId: string): Promise<ResumeData[]> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.getUserResumes(userId);
+  }
+
   try {
     const rows = await db.select().from(resumes)
       .where(eq(resumes.userId, userId))
@@ -27,12 +32,16 @@ export async function getUserResumes(userId: string): Promise<ResumeData[]> {
       updatedAt: r.updatedAt ? r.updatedAt.toISOString() : undefined,
     }));
   } catch (error) {
-    console.error('Database query failed in getUserResumes:', error);
-    throw new Error('Failed to retrieve user resumes.', { cause: error });
+    console.warn('PostgreSQL getUserResumes failed, falling back to AlaSQL:', error);
+    return alasqlDb.getUserResumes(userId);
   }
 }
 
 export async function getResumeById(id: number, userId: string): Promise<ResumeData | null> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.getResumeById(id, userId);
+  }
+
   try {
     const rows = await db.select().from(resumes)
       .where(and(eq(resumes.id, id), eq(resumes.userId, userId)))
@@ -59,12 +68,16 @@ export async function getResumeById(id: number, userId: string): Promise<ResumeD
       updatedAt: r.updatedAt ? r.updatedAt.toISOString() : undefined,
     };
   } catch (error) {
-    console.error('Database query failed in getResumeById:', error);
-    throw new Error('Failed to retrieve resume.', { cause: error });
+    console.warn('PostgreSQL getResumeById failed, falling back to AlaSQL:', error);
+    return alasqlDb.getResumeById(id, userId);
   }
 }
 
 export async function createResume(userId: string, data: Omit<ResumeData, 'id' | 'userId' | 'createdAt' | 'updatedAt'>): Promise<ResumeData> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.createResume(userId, data);
+  }
+
   try {
     const inserted = await db.insert(resumes)
       .values({
@@ -104,12 +117,18 @@ export async function createResume(userId: string, data: Omit<ResumeData, 'id' |
       updatedAt: r.updatedAt ? r.updatedAt.toISOString() : undefined,
     };
   } catch (error) {
-    console.error('Database query failed in createResume:', error);
-    throw new Error('Failed to create resume.', { cause: error });
+    console.warn('PostgreSQL createResume failed, falling back to AlaSQL:', error);
+    return alasqlDb.createResume(userId, data);
   }
 }
 
 export async function updateResume(id: number, userId: string, data: Partial<ResumeData>): Promise<ResumeData> {
+  if (shouldUseAlaSql()) {
+    const updated = alasqlDb.updateResume(id, userId, data);
+    if (!updated) throw new Error('Resume not found after update.');
+    return updated;
+  }
+
   try {
     const payload: Record<string, any> = {
       updatedAt: new Date(),
@@ -137,12 +156,18 @@ export async function updateResume(id: number, userId: string, data: Partial<Res
     }
     return updated;
   } catch (error) {
-    console.error('Database query failed in updateResume:', error);
-    throw new Error('Failed to update resume.', { cause: error });
+    console.warn('PostgreSQL updateResume failed, falling back to AlaSQL:', error);
+    const updated = alasqlDb.updateResume(id, userId, data);
+    if (!updated) throw new Error('Resume not found after update.');
+    return updated;
   }
 }
 
 export async function deleteResume(id: number, userId: string): Promise<boolean> {
+  if (shouldUseAlaSql()) {
+    return alasqlDb.deleteResume(id, userId);
+  }
+
   try {
     const result = await db.delete(resumes)
       .where(and(eq(resumes.id, id), eq(resumes.userId, userId)))
@@ -150,7 +175,7 @@ export async function deleteResume(id: number, userId: string): Promise<boolean>
 
     return result.length > 0;
   } catch (error) {
-    console.error('Database query failed in deleteResume:', error);
-    throw new Error('Failed to delete resume.', { cause: error });
+    console.warn('PostgreSQL deleteResume failed, falling back to AlaSQL:', error);
+    return alasqlDb.deleteResume(id, userId);
   }
 }
