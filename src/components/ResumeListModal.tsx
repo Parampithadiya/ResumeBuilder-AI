@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Plus, Trash2, Calendar, Briefcase, ExternalLink, Sparkles, User, LogIn } from 'lucide-react';
+import { FileText, Plus, Trash2, Calendar, Briefcase, ExternalLink, Sparkles, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { ResumeData } from '../types/resume.ts';
 import { AuthModal } from './AuthModal.tsx';
@@ -15,7 +15,7 @@ export const ResumeListModal: React.FC<ResumeListModalProps> = ({
   onNewResume,
   currentResumeId,
 }) => {
-  const { user, authFetch, demoLogin } = useAuth();
+  const { user, authFetch } = useAuth();
   const [resumes, setResumes] = useState<ResumeData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -71,20 +71,13 @@ export const ResumeListModal: React.FC<ResumeListModalProps> = ({
         <p className="text-sm text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto">
           Your tailored resumes are securely saved in our relational database under your verified user account.
         </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="flex items-center justify-center">
           <button
             onClick={() => setShowAuthModal(true)}
-            className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
             <LogIn className="w-4 h-4" />
             <span>Sign In / Register</span>
-          </button>
-          <button
-            onClick={() => demoLogin('candidate')}
-            className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <User className="w-4 h-4 text-blue-500" />
-            <span>Candidate Demo (1-Click)</span>
           </button>
         </div>
         <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />

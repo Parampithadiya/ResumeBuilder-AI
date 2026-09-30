@@ -141,8 +141,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signInWithGoogle = async (asAdmin: boolean = false) => {
-    // Google sign-in removed per user request: log in seamlessly via demo account
-    await demoLogin(asAdmin ? 'admin' : 'candidate');
+    localStorage.removeItem('resumecraft_demo_user');
+    localStorage.removeItem('resumecraft_demo_token');
+    try {
+      const result = await signInWithPopup(auth, googleAuthProvider);
+      setUser({
+        uid: result.user.uid,
+        email: result.user.email,
+        displayName: result.user.displayName,
+        photoURL: result.user.photoURL,
+      });
+      await syncUserWithBackend(result.user, asAdmin);
+    } catch (err: any) {
+      if (err.code === 'auth/popup-closed-by-user' || err.message?.includes('popup-closed-by-user')) {
+        // User closed the popup, cancel gracefully
+        return;
+      }
+      console.warn('Google sign-in popup encountered error or restriction:', err.code || err.message);
+      // If running inside restricted iframe where popup is blocked, provide informative error
+      if (err.code === 'auth/popup-blocked') {
+        throw new Error('Google sign-in popup was blocked by your browser. Please allow popups or use email/password.');
+      }
+      throw err;
+    }
   };
 
   // Standard Email & Password Sign In

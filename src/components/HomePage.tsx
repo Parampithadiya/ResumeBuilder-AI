@@ -6,6 +6,7 @@ import {
   FileText,
   Layers,
   Download,
+  Linkedin,
   ShieldCheck,
   Zap,
   Target,
@@ -257,18 +258,18 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* Feature 6 */}
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-blue-500/50 transition-all flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4">
-                <Layers className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-[#0077b5]/10 text-[#0077b5] dark:text-[#38a0dc] flex items-center justify-center mb-4">
+                <Linkedin className="w-5 h-5 fill-current" />
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Cloud Version History
+                LinkedIn Career Sync
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
-                Create and manage dedicated resume versions tailored for each employer. Revert back to earlier drafts at any time with persistent database backup.
+                Bi-directionally sync your career history: import your LinkedIn profile summary and achievements into your resume, or copy tailored content directly back to your LinkedIn profile.
               </p>
             </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1">
-              <span>Unlimited Versions</span>
+            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-[#0077b5] dark:text-[#38a0dc] flex items-center gap-1">
+              <span>Bi-Directional Sync</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </div>
           </div>

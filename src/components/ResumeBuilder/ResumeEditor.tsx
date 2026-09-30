@@ -16,6 +16,7 @@ import {
   History,
   BrainCircuit,
   FileCheck2,
+  Linkedin,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { ResumeData, WorkExperienceItem, EducationItem, ProjectItem } from '../../types/resume.ts';
@@ -37,6 +38,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
   saving,
   saveSuccess,
   onOpenVersions,
+  onOpenLinkedInSync,
 }) => {
   const { user, authFetch } = useAuth();
 
@@ -379,6 +381,19 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
             <History className="w-3.5 h-3.5 text-blue-600" />
             <span className="hidden sm:inline">Versions</span>
           </button>
+
+          {/* Sync to LinkedIn Profile */}
+          {onOpenLinkedInSync && (
+            <button
+              type="button"
+              onClick={onOpenLinkedInSync}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0077b5] dark:text-[#38a0dc] bg-blue-50/80 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition-colors cursor-pointer"
+              title="Sync content with your LinkedIn profile"
+            >
+              <Linkedin className="w-3.5 h-3.5 fill-current" />
+              <span className="hidden md:inline">Sync LinkedIn</span>
+            </button>
+          )}
 
           <button
             type="button"

@@ -14,6 +14,7 @@ import { ResumeListModal } from './components/ResumeListModal.tsx';
 import { ResumeVersionsModal } from './components/ResumeVersionsModal.tsx';
 import { AdminPanel } from './components/AdminPanel.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
+import { LinkedInSyncModal } from './components/LinkedInSyncModal.tsx';
 import { HomePage } from './components/HomePage.tsx';
 import { ResumeData, UserProfileData } from './types/resume.ts';
 import { AppUser } from './context/AuthContext.tsx';
@@ -97,6 +98,7 @@ function MainApp() {
   // Modals
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isVersionsModalOpen, setIsVersionsModalOpen] = useState(false);
+  const [isLinkedInSyncOpen, setIsLinkedInSyncOpen] = useState(false);
 
   // User requirement: Admin panel should only contain admin DB console it cannot access resume builder, or any main website features.
   useEffect(() => {
@@ -311,6 +313,7 @@ function MainApp() {
                     saving={saving}
                     saveSuccess={saveSuccess}
                     onOpenVersions={() => setIsVersionsModalOpen(true)}
+                    onOpenLinkedInSync={() => setIsLinkedInSyncOpen(true)}
                   />
                 </div>
 
@@ -323,6 +326,7 @@ function MainApp() {
                   <ResumePreview
                     data={resume}
                     onUpdateTemplate={(templateId) => setResume({ ...resume, templateId })}
+                    onOpenLinkedInExport={() => setIsLinkedInSyncOpen(true)}
                     onRequireAuth={() => setIsAuthModalOpen(true)}
                   />
                 </div>
@@ -356,10 +360,25 @@ function MainApp() {
         )}
       </main>
 
-      {/* Auth Modal (Sign In / Register with Demo Accounts) */}
+      {/* Auth Modal */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
+      />
+
+      {/* LinkedIn Profile Sync Modal */}
+      <LinkedInSyncModal
+        isOpen={isLinkedInSyncOpen}
+        onClose={() => setIsLinkedInSyncOpen(false)}
+        resume={resume}
+        onImportFromLinkedIn={(imported) => {
+          setResume((prev) => ({
+            ...prev,
+            summary: imported.summary || prev.summary,
+            skills: imported.skills || prev.skills,
+            workExperience: imported.workExperience || prev.workExperience,
+          }));
+        }}
       />
 
       {/* Versions Modal */}
